@@ -96,13 +96,19 @@ def extract_with_ytdlp(url):
         "noplaylist": True,
         "skip_download": True,
         "socket_timeout": 12,
-        "extractor_args": {
-            "youtube": {
-                # Cookie-compatible clients when cookies are provided; cookieless clients otherwise
-                "player_client": ["tv", "mweb", "web"] if has_cookies else ["android_vr", "ios", "tv_embedded", "mweb"]
-            }
-        },
     }
+    if has_cookies:
+        opts["extractor_args"] = {
+            "youtube": {
+                "player_client": ["web_safari", "tv_downgraded", "web", "mweb"]
+            }
+        }
+    else:
+        opts["extractor_args"] = {
+            "youtube": {
+                "player_client": ["android_vr", "ios", "tv_embedded", "mweb"]
+            }
+        }
 
     if has_cookies:
         cookie_path = os.path.join(tempfile.gettempdir(), "asi_vercel_cookies.txt")
