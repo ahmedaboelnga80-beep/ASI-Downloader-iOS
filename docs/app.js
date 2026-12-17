@@ -485,8 +485,8 @@ function buildDownloadProxyUrl(directUrl, title, audioOnly) {
   const ext = audioOnly ? "mp3" : "mp4";
   const safeBase = (title || "ASI_Video").replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 55) || "ASI_Video";
   const fileName = `${safeBase}.${ext}`;
-  const isVercelHost = location.hostname.endsWith(".vercel.app");
-  const base = isVercelHost ? location.origin : DEFAULT_VERCEL_API;
+  const hasOwnApi = !location.hostname.endsWith("github.io");
+  const base = hasOwnApi ? location.origin : DEFAULT_VERCEL_API;
   return `${base}/api/dl?url=${encodeURIComponent(directUrl)}&name=${encodeURIComponent(fileName)}`;
 }
 
@@ -629,11 +629,11 @@ async function fetchVideo() {
   setStatus(t("fetching"));
   document.getElementById("previewCard").hidden = true;
 
-  // 2. Try same-origin Vercel Serverless API (/api/extract), user-configured backend, or default live Vercel API!
-  const isVercelHost = location.hostname.endsWith(".vercel.app");
+  // 2. Try same-origin API (/api/extract on Vercel or Home Wi-Fi Server), user-configured backend, or default live Vercel API!
+  const hasOwnApi = !location.hostname.endsWith("github.io");
   const extractApiBase = state.apiUrl
     ? state.apiUrl.replace(/\/+$/, "")
-    : (isVercelHost ? location.origin : DEFAULT_VERCEL_API);
+    : (hasOwnApi ? location.origin : DEFAULT_VERCEL_API);
 
   if (extractApiBase) {
     try {
