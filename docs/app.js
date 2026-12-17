@@ -495,9 +495,19 @@ function applyLocalizationAndTheme() {
   renderHistory();
 }
 
+function buildDownloadProxyUrl(directUrl, title, audioOnly) {
+  const ext = audioOnly ? "mp3" : "mp4";
+  const safeBase = (title || "ASI_Video").replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 55) || "ASI_Video";
+  const fileName = `${safeBase}.${ext}`;
+  const isVercelHost = location.hostname.endsWith(".vercel.app");
+  const base = isVercelHost ? location.origin : DEFAULT_VERCEL_API;
+  return `${base}/api/dl?url=${encodeURIComponent(directUrl)}&name=${encodeURIComponent(fileName)}`;
+}
+
 function updateSelectedMediaLinks() {
   const meta = state.currentMeta;
   const player = document.getElementById("inlinePlayer");
+  const dlLink = document.getElementById("btnDownloadNow");
   const openDirect = document.getElementById("btnOpenDirect");
   if (!meta) {
     player.hidden = true;
@@ -506,9 +516,15 @@ function updateSelectedMediaLinks() {
   }
   const chosen = (meta.qualities || []).find(q => q.id === state.selectedQuality) || meta.qualities[0];
   if (chosen && chosen.directUrl) {
+    // Same-origin / Vercel Edge streaming proxy forces native iOS Safari "Do you want to download?" prompt!
+    const isHls = chosen.directUrl.includes(".m3u8");
+    dlLink.href = isHls
+      ? chosen.directUrl
+      : buildDownloadProxyUrl(chosen.directUrl, meta.title, chosen.audioOnly);
     openDirect.href = chosen.directUrl;
     openDirect.hidden = false;
-    if (!chosen.audioOnly) {
+
+    if (!chosen.audioOnly && !isHls) {
       player.src = chosen.directUrl;
       player.poster = meta.thumbnail || "";
       player.hidden = false;
@@ -698,53 +714,19 @@ async function fetchVideo() {
   }
 }
 
-async function triggerDownload() {
+function recordCurrentDownload() {
   const meta = state.currentMeta;
   if (!meta) return;
-
   const chosen = (meta.qualities || []).find(q => q.id === state.selectedQuality) || meta.qualities[0];
   if (!chosen || !chosen.directUrl) return;
-
-  const ext = chosen.audioOnly ? "mp3" : "mp4";
-  const fileName = `${(meta.title || "ASI_Video").replace(/[\\/:*?"<>|\r\n]+/g, "_").slice(0, 50)}.${ext}`;
 
   addToHistory({
     title: meta.title,
     platform: meta.platform,
     quality: chosen.badge,
-    downloadUrl: chosen.directUrl,
+    downloadUrl: buildDownloadProxyUrl(chosen.directUrl, meta.title, chosen.audioOnly),
     date: Date.now()
   });
-
-  // On iPhone Safari, try Web Share API with File (opens native iOS "Save Video" to Photos!)
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (isIos && navigator.canShare) {
-    try {
-      setStatus(t("preparingSave"));
-      const resp = await fetchWithTimeout(chosen.directUrl, 20000);
-      if (resp.ok) {
-        const blob = await resp.blob();
-        const file = new File([blob], fileName, { type: chosen.audioOnly ? "audio/mpeg" : "video/mp4" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: meta.title });
-          setStatus(t("downloadStarted"), "ok");
-          return;
-        }
-      }
-    } catch {
-      // Fall back cleanly to direct Safari download link below
-    }
-  }
-
-  // Standard direct download / Safari file save
-  const a = document.createElement("a");
-  a.href = chosen.directUrl;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
   setStatus(t("downloadStarted"), "ok");
 }
 
@@ -810,7 +792,7 @@ function init() {
   });
 
   document.getElementById("btnFetch").addEventListener("click", fetchVideo);
-  document.getElementById("btnDownloadNow").addEventListener("click", triggerDownload);
+  document.getElementById("btnDownloadNow").addEventListener("click", recordCurrentDownload);
 
   const toggleLang = () => {
     state.lang = state.lang === "ar" ? "en" : "ar";

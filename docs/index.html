@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body class="dark">
   <div class="app-shell">
@@ -76,11 +76,11 @@
 
         <video id="inlinePlayer" class="inline-player" controls playsinline preload="metadata" hidden></video>
 
-        <button id="btnDownloadNow" class="btn success full-btn">
+        <a id="btnDownloadNow" class="btn success full-btn" href="#" rel="noopener noreferrer">
           ⬇ <span id="t-download-now">تحميل وحفظ الفيديو الآن</span>
-        </button>
+        </a>
         <a id="btnOpenDirect" class="btn secondary full-btn" target="_blank" rel="noopener noreferrer" hidden>
-          🔗 <span id="t-open-direct">فتح الرابط المباشر في Safari</span>
+          ▶ <span id="t-open-direct">فتح الفيديو مباشرة في Safari</span>
         </a>
       </section>
 
@@ -192,6 +192,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
