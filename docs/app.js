@@ -622,11 +622,31 @@ async function fetchVideo() {
   setStatus(t("fetching"));
   document.getElementById("previewCard").hidden = true;
 
-  if (state.apiUrl) {
+  // 2. Try same-origin Vercel Serverless API (/api/extract) or user-configured backend first!
+  const isVercelHost = location.hostname.endsWith(".vercel.app");
+  const extractApiBase = state.apiUrl
+    ? state.apiUrl.replace(/\/+$/, "")
+    : (isVercelHost ? location.origin : "");
+
+  if (extractApiBase) {
     try {
-      const base = state.apiUrl.replace(/\/+$/, "");
-      if (state.apiMode === "asi-ytdlp") {
-        const data = await smartFetchJson(`${base}/api/info?url=${encodeURIComponent(url)}`, false);
+      const endpoint = (isVercelHost && !state.apiUrl) || state.apiMode === "vercel"
+        ? `${extractApiBase}/api/extract?url=${encodeURIComponent(url)}`
+        : `${extractApiBase}/api/info?url=${encodeURIComponent(url)}`;
+      const data = await smartFetchJson(endpoint, false);
+      if (data && data.qualities && data.qualities.length) {
+        setStatus(t("readyOk"), "ok");
+        renderPreview({
+          url,
+          title: data.title || `${platform} Video`,
+          platform: data.platform || platform,
+          duration: data.duration || 0,
+          uploader: data.uploader || "",
+          thumbnail: data.thumbnail || "",
+          qualities: data.qualities
+        });
+        return;
+      } else if (data && data.title && state.apiUrl && state.apiMode === "asi-ytdlp") {
         setStatus(t("readyOk"), "ok");
         renderPreview({
           url,
@@ -636,16 +656,16 @@ async function fetchVideo() {
           uploader: data.uploader || "",
           thumbnail: data.thumbnail || "",
           qualities: [
-            { id: "best", labelAr: "أعلى جودة متاحة (MP4)", labelEn: "Best Available (MP4)", badge: "BEST", audioOnly: false, directUrl: `${base}/api/download?url=${encodeURIComponent(url)}&quality=best` },
-            { id: "1080", labelAr: "1080p Full HD (MP4)", labelEn: "1080p Full HD (MP4)", badge: "1080p", audioOnly: false, directUrl: `${base}/api/download?url=${encodeURIComponent(url)}&quality=1080` },
-            { id: "720", labelAr: "720p HD (MP4)", labelEn: "720p HD (MP4)", badge: "720p", audioOnly: false, directUrl: `${base}/api/download?url=${encodeURIComponent(url)}&quality=720` },
-            { id: "mp3", labelAr: "صوت فقط (MP3)", labelEn: "Audio Only (MP3)", badge: "MP3", audioOnly: true, directUrl: `${base}/api/download?url=${encodeURIComponent(url)}&quality=mp3` }
+            { id: "best", labelAr: "أعلى جودة متاحة (MP4)", labelEn: "Best Available (MP4)", badge: "BEST", audioOnly: false, directUrl: `${extractApiBase}/api/download?url=${encodeURIComponent(url)}&quality=best` },
+            { id: "1080", labelAr: "1080p Full HD (MP4)", labelEn: "1080p Full HD (MP4)", badge: "1080p", audioOnly: false, directUrl: `${extractApiBase}/api/download?url=${encodeURIComponent(url)}&quality=1080` },
+            { id: "720", labelAr: "720p HD (MP4)", labelEn: "720p HD (MP4)", badge: "720p", audioOnly: false, directUrl: `${extractApiBase}/api/download?url=${encodeURIComponent(url)}&quality=720` },
+            { id: "mp3", labelAr: "صوت فقط (MP3)", labelEn: "Audio Only (MP3)", badge: "MP3", audioOnly: true, directUrl: `${extractApiBase}/api/download?url=${encodeURIComponent(url)}&quality=mp3` }
           ]
         });
         return;
       }
     } catch {
-      // Fall back to built-in extractors
+      // Fall back smoothly to direct built-in extractors below!
     }
   }
 

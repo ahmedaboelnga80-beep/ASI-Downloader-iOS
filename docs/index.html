@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body class="dark">
   <div class="app-shell">
@@ -151,7 +151,8 @@
         <input id="apiEndpointInput" type="url" placeholder="https://your-asi-backend.onrender.com" />
         <label class="field-label" for="apiModeSelect" id="t-set-mode-label">نوع المحرك:</label>
         <select id="apiModeSelect">
-          <option value="asi-ytdlp">ASI yt-dlp Backend (Recommended — 1000+ Sites)</option>
+          <option value="vercel">ASI Vercel Serverless API (/api/extract — Free)</option>
+          <option value="asi-ytdlp">ASI Docker yt-dlp Backend (/api/info + /api/download)</option>
           <option value="cobalt">Cobalt API Compatible Instance</option>
         </select>
         <button id="btnSaveApi" class="btn primary full-btn" style="margin-top: 10px;">
@@ -191,6 +192,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
