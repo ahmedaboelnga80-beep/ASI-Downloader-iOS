@@ -37,7 +37,7 @@ const STRINGS = {
     needBackendOther: "منصات تيك توك ويوتيوب و X وريديت تعمل مباشرة بدون خادم. أما هذه المنصة (مثل إنستجرام/فيسبوك) فتحتاج ربط خادم yt-dlp المجاني في الإعدادات (متاح بضغطة زر على Render).",
     preparingSave: "جاري تجهيز ملف الفيديو للحفظ على الآيفون...",
     downloadStarted: "✓ تم تجهيز الفيديو! لو فتح للتشغيل في Safari اضغط مشاركة ⬆ ثم Save to Files أو Save Video.",
-    networkBlocked: "تعذر استخراج هذا الفيديو عبر السيرفرات العامة حالياً (بعض فيديوهات يوتيوب تكون محمية). جرّب المحاولة مجدداً أو اربط خادم yt-dlp المجاني في الإعدادات لتحميل 100% من الفيديوهات.",
+    ytBlockedPublic: "يوتيوب حظر السيرفرات العامة المجانية مؤقتاً على هذا الفيديو (حماية ضد البوتات). الحل الدائم: اربط خادم yt-dlp المجاني الخاص بك من تبويب الإعدادات (زر Deploy on Render)، أو استخدم نسخة ASI للأندرويد/الويندوز.",
     copiedShortcut: "✓ تم نسخ رابط الاختصار للحافظة!",
     savedApi: "✓ تم حفظ إعدادات الخادم بنجاح!",
     openAgain: "فتح / تحميل مجدداً",
@@ -81,7 +81,7 @@ const STRINGS = {
     needBackendOther: "TikTok, YouTube, X, and Reddit work automatically with zero setup. For this platform (e.g. Instagram/Facebook), add your free 1-click Render yt-dlp backend URL in Settings.",
     preparingSave: "Preparing video file for iPhone Save Sheet...",
     downloadStarted: "✓ Video ready! If it opens in Safari player, tap Share ⬆ -> Save Video / Save to Files.",
-    networkBlocked: "Could not extract this video via public servers right now (some YouTube videos are protected). Try again or connect your free 1-click yt-dlp server in Settings for 100% compatibility.",
+    ytBlockedPublic: "YouTube temporarily blocked public shared servers on this video (bot protection). Permanent fix: connect your free private yt-dlp backend from Settings (1-click Render deploy), or use the ASI Windows/Android app.",
     copiedShortcut: "✓ Shortcut URL copied to clipboard!",
     savedApi: "✓ Backend settings saved!",
     openAgain: "Download Again",
@@ -229,7 +229,7 @@ async function smartFetchJson(targetUrl, allowProxyFallback = false) {
       lastErr = e;
     }
   }
-  throw lastErr || new Error(t("networkBlocked"));
+  throw lastErr || new Error(t("ytBlockedPublic"));
 }
 
 // ============================================================
@@ -310,7 +310,24 @@ async function extractYouTube(url) {
       lastErr = e;
     }
   }
-  if (!data) throw lastErr || new Error("YouTube stream lookup failed");
+  if (!data) {
+    // Still fetch real title & thumbnail via official oEmbed so user gets clear feedback instead of raw HTTP 500
+    try {
+      const metaJson = await smartFetchJson(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, false);
+      if (metaJson && metaJson.title) {
+        renderPreview({
+          url,
+          title: metaJson.title,
+          platform: "YouTube",
+          duration: 0,
+          uploader: metaJson.author_name || "",
+          thumbnail: metaJson.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+          qualities: []
+        });
+      }
+    } catch { }
+    throw new Error(t("ytBlockedPublic"));
+  }
 
   const qualities = [];
   const allVideo = (data.videoStreams || []).filter(s => s && s.url);
@@ -354,7 +371,7 @@ async function extractYouTube(url) {
     });
   }
 
-  if (!qualities.length) throw new Error(t("networkBlocked"));
+  if (!qualities.length) throw new Error(t("ytBlockedPublic"));
 
   return {
     url,
@@ -543,6 +560,9 @@ function renderPreview(meta) {
   durEl.textContent = durStr;
   durEl.hidden = !durStr;
   document.getElementById("previewUploader").textContent = meta.uploader || "";
+  const dlBtn = document.getElementById("btnDownloadNow");
+  const hasQualities = Boolean(meta.qualities && meta.qualities.length);
+  dlBtn.hidden = !hasQualities;
   renderQualities();
   updateSelectedMediaLinks();
 }
@@ -648,8 +668,8 @@ async function fetchVideo() {
     renderPreview(meta);
   } catch (err) {
     const rawMsg = (err && err.message) || "";
-    const friendly = /load failed|failed to fetch|abort|network/i.test(rawMsg)
-      ? t("networkBlocked")
+    const friendly = /load failed|failed to fetch|abort|network|http 500/i.test(rawMsg)
+      ? t("ytBlockedPublic")
       : rawMsg;
     setStatus("⚠ " + friendly, "error");
   }

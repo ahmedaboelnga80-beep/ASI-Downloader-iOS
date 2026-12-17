@@ -1,5 +1,6 @@
 import os
 import re
+import base64
 import tempfile
 import shutil
 from urllib.parse import urlparse
@@ -8,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 import yt_dlp
 
-app = FastAPI(title="ASI iOS Video Downloader Backend", version="1.0.0")
+app = FastAPI(title="ASI iOS Video Downloader Backend", version="1.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -16,6 +17,27 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+def get_base_ydl_opts() -> dict:
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android_vr", "tv", "ios", "mweb"]
+            }
+        },
+    }
+    cookies_b64 = os.environ.get("YT_COOKIES_B64", "").strip()
+    if cookies_b64:
+        cookie_file = os.path.join(tempfile.gettempdir(), "asi_cookies.txt")
+        if not os.path.exists(cookie_file):
+            with open(cookie_file, "wb") as f:
+                f.write(base64.b64decode(cookies_b64))
+        opts["cookiefile"] = cookie_file
+    return opts
 
 
 def validate_url(url: str) -> str:
@@ -39,12 +61,7 @@ def health():
 @app.get("/api/info")
 def get_info(url: str = Query(...)):
     target = validate_url(url)
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
-        "skip_download": True,
-    }
+    opts = {**get_base_ydl_opts(), "skip_download": True}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(target, download=False)
@@ -72,9 +89,7 @@ def download_video(
     audio_only = quality.lower() == "mp3"
     if audio_only:
         ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "noplaylist": True,
+            **get_base_ydl_opts(),
             "format": "bestaudio/best",
             "outtmpl": os.path.join(tmp_dir, "%(title).80s.%(ext)s"),
             "postprocessors": [
@@ -91,9 +106,7 @@ def download_video(
             h = int(quality)
             fmt = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
         ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "noplaylist": True,
+            **get_base_ydl_opts(),
             "format": fmt,
             "merge_output_format": "mp4",
             "outtmpl": os.path.join(tmp_dir, "%(title).80s.%(ext)s"),
