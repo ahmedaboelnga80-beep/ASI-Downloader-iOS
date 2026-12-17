@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ASI Downloader" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>ASI Video Downloader — iPhone</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="dark">
+  <div class="app-shell">
+    <!-- Top iOS Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-192.png" alt="ASI" class="brand-logo" />
+        <div>
+          <h1 class="brand-title">ASI Downloader</h1>
+          <p class="brand-sub" id="t-subtitle">تحميل فيديوهات السوشيال ميديا للآيفون</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnTheme" class="pill-btn" aria-label="Theme">☀</button>
+        <button id="btnLang" class="pill-btn" aria-label="Language">EN</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: DOWNLOAD -->
+    <main id="tab-home" class="tab-view active">
+      <!-- iOS Install Hint Banner -->
+      <div class="ios-install-banner" id="iosInstallBanner" hidden>
+        <span id="t-pwa-hint">أضف التطبيق للشاشة الرئيسية للآيفون: اضغط مشاركة ⬆ ثم "Add to Home Screen"</span>
+        <button class="close-mini" id="btnDismissBanner">✕</button>
+      </div>
+
+      <!-- URL Input Card -->
+      <section class="card">
+        <label class="field-label" for="urlInput" id="t-url-label">الصق رابط أي فيديو من السوشيال ميديا:</label>
+        <div class="input-wrap">
+          <input id="urlInput" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off"
+                 placeholder="https://www.tiktok.com/... / youtube / instagram / facebook / x" />
+          <button id="btnClear" class="clear-btn" hidden>✕</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnPaste" class="btn secondary">📋 <span id="t-paste">لصق الرابط</span></button>
+          <button id="btnFetch" class="btn primary">✨ <span id="t-fetch">جلب الفيديو</span></button>
+        </div>
+
+        <div class="platform-detected" id="platformBadge" hidden></div>
+        <div class="status-msg" id="statusMsg"></div>
+      </section>
+
+      <!-- Video Preview & Quality Picker -->
+      <section class="card preview-card" id="previewCard" hidden>
+        <div class="preview-head">
+          <img id="previewThumb" class="preview-thumb" alt="Video Thumbnail" />
+          <div class="preview-meta">
+            <h2 id="previewTitle" class="preview-title"></h2>
+            <div class="meta-chips">
+              <span class="chip accent" id="previewPlatform"></span>
+              <span class="chip" id="previewDuration"></span>
+            </div>
+            <p class="uploader" id="previewUploader"></p>
+          </div>
+        </div>
+
+        <label class="field-label" id="t-quality-label">اختر الجودة أو صيغة الصوت:</label>
+        <div class="quality-grid" id="qualityGrid"></div>
+
+        <button id="btnDownloadNow" class="btn success full-btn">
+          ⬇ <span id="t-download-now">تحميل وحفظ الفيديو الآن</span>
+        </button>
+      </section>
+
+      <!-- Direct Quick Quality Selector (when user wants 1-tap download) -->
+      <section class="card">
+        <h3 class="section-title" id="t-platforms-title">المنصات المدعومة (+1000 موقع)</h3>
+        <div class="platforms-wrap">
+          <span class="plat-pill">YouTube</span>
+          <span class="plat-pill">TikTok</span>
+          <span class="plat-pill">Instagram Reels</span>
+          <span class="plat-pill">Facebook</span>
+          <span class="plat-pill">X (Twitter)</span>
+          <span class="plat-pill">Reddit</span>
+          <span class="plat-pill">Pinterest</span>
+          <span class="plat-pill">Snapchat</span>
+          <span class="plat-pill">Vimeo</span>
+          <span class="plat-pill">SoundCloud</span>
+          <span class="plat-pill">Direct MP4/MP3</span>
+        </div>
+      </section>
+
+      <!-- Apple Shortcut Integration Card -->
+      <section class="card guide-card">
+        <h3 class="section-title" id="t-shortcut-title">⚡ اختصار الآيفون (التحميل من زر Share مباشرة)</h3>
+        <p class="guide-text" id="t-shortcut-desc">
+          يمكنك إضافة اختصار في تطبيق <strong>Shortcuts (الاختصارات)</strong> على الآيفون ليظهر ASI داخل قائمة المشاركة (Share) في تيك توك وإنستجرام ويوتيوب:
+        </p>
+        <ol class="guide-steps" id="t-shortcut-steps">
+          <li>افتح تطبيق <strong>Shortcuts</strong> واضغط <strong>+</strong> لإنشاء اختصار جديد باسم <strong>ASI Download</strong>.</li>
+          <li>فعّل خيار <strong>Show in Share Sheet</strong> (الظهور في ورقة المشاركة) لقبول URLs و Text.</li>
+          <li>أضف إجراء <strong>URL</strong> واكتب رابط هذا التطبيق متبوعاً بـ <code>?url=</code> ثم متغير <code>Shortcut Input</code>، وبعده إجراء <strong>Open URLs</strong>.</li>
+        </ol>
+        <button id="btnCopyShortcutUrl" class="btn secondary full-btn">
+          🔗 <span id="t-copy-shortcut">نسخ رابط الاختصار للآيفون</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- TAB 2: DOWNLOADS HISTORY -->
+    <main id="tab-downloads" class="tab-view">
+      <div class="list-header">
+        <h2 class="section-title" id="t-history-title">سجل التحميلات</h2>
+        <button id="btnClearHistory" class="pill-btn danger-text"><span id="t-clear-all">مسح السجل</span></button>
+      </div>
+      <div id="downloadsList" class="downloads-list"></div>
+    </main>
+
+    <!-- TAB 3: SETTINGS & ENGINE -->
+    <main id="tab-settings" class="tab-view">
+      <section class="card">
+        <h3 class="section-title" id="t-settings-general">المظهر واللغة</h3>
+        <div class="setting-row">
+          <span id="t-set-lang">لغة الواجهة</span>
+          <button id="btnLangSetting" class="pill-btn">العربية ⇄ English</button>
+        </div>
+        <div class="setting-row">
+          <span id="t-set-theme">الوضع الداكن (Dark Mode)</span>
+          <input type="checkbox" id="chkDark" checked />
+        </div>
+      </section>
+
+      <section class="card">
+        <h3 class="section-title" id="t-set-api-title">خادم استخراج الفيديوهات (yt-dlp / Cobalt API)</h3>
+        <p class="guide-text" id="t-set-api-desc">
+          الروابط المباشرة (MP4/MP3) تُحمّل فوراً على الآيفون. ولتحميل فيديوهات منصات السوشيال ميديا، يمكنك ربط رابط خادم <code>yt-dlp</code> الخاص بك (مرفق في مجلد <code>backend/</code> للاستضافة المجانية على Render) أو رابط <code>Cobalt API</code>:
+        </p>
+        <label class="field-label" for="apiEndpointInput" id="t-set-api-label">رابط الخادم (API Endpoint):</label>
+        <input id="apiEndpointInput" type="url" placeholder="https://your-asi-backend.onrender.com" />
+        <label class="field-label" for="apiModeSelect" id="t-set-mode-label">نوع المحرك:</label>
+        <select id="apiModeSelect">
+          <option value="asi-ytdlp">ASI yt-dlp Backend (Recommended — 1000+ Sites)</option>
+          <option value="cobalt">Cobalt API Compatible Instance</option>
+        </select>
+        <button id="btnSaveApi" class="btn primary full-btn" style="margin-top: 10px;">
+          💾 <span id="t-save">حفظ الإعدادات</span>
+        </button>
+        <div id="apiSavedMsg" class="status-msg"></div>
+      </section>
+
+      <section class="card">
+        <h3 class="section-title" id="t-native-title">📱 نسخة iOS الأصلية (SwiftUI .ipa)</h3>
+        <p class="guide-text" id="t-native-desc">
+          يحتوي مستودع GitHub العام أيضاً على تطبيق الآيفون الأصلي بلغة <strong>SwiftUI</strong> مع <strong>Share Extension</strong> وحفظ مباشر في ألبوم الصور (Photos) وجاهز للبناء عبر Xcode أو AltStore / SideStore.
+        </p>
+        <a class="btn secondary full-btn" href="https://github.com/ahmedaboelnga80-beep/ASI-Downloader-iOS" target="_blank" rel="noopener">
+          ⭐ <span id="t-open-github">فتح المشروع على GitHub</span>
+        </a>
+      </section>
+    </main>
+
+    <!-- Bottom iOS Tab Bar -->
+    <nav class="tabbar">
+      <button class="tab-item active" data-tab="home">
+        <span class="tab-icon">⬇</span>
+        <span id="t-tab-home">تحميل</span>
+      </button>
+      <button class="tab-item" data-tab="downloads">
+        <span class="tab-icon">📁</span>
+        <span id="t-tab-downloads">التحميلات</span>
+      </button>
+      <button class="tab-item" data-tab="settings">
+        <span class="tab-icon">⚙</span>
+        <span id="t-tab-settings">الإعدادات</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

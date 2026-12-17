@@ -1,0 +1,126 @@
+import os
+import re
+import tempfile
+import shutil
+from urllib.parse import urlparse
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+import yt_dlp
+
+app = FastAPI(title="ASI iOS Video Downloader Backend", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+def validate_url(url: str) -> str:
+    url = (url or "").strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="Invalid URL")
+    return url
+
+
+def safe_filename(name: str) -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|\r\n]+', "_", (name or "video")).strip().strip(".")
+    return cleaned[:100] or "asi_video"
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "ASI iOS Video Downloader API"}
+
+
+@app.get("/api/info")
+def get_info(url: str = Query(...)):
+    target = validate_url(url)
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "skip_download": True,
+    }
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(target, download=False)
+        return {
+            "title": info.get("title") or "Video",
+            "platform": info.get("extractor_key") or "Social Media",
+            "uploader": info.get("uploader") or info.get("channel") or "",
+            "duration": int(info.get("duration") or 0),
+            "thumbnail": info.get("thumbnail") or "",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/download")
+def download_video(
+    background_tasks: BackgroundTasks,
+    url: str = Query(...),
+    quality: str = Query("best"),
+):
+    target = validate_url(url)
+    tmp_dir = tempfile.mkdtemp(prefix="asi_ios_")
+    background_tasks.add_task(shutil.rmtree, tmp_dir, True)
+
+    audio_only = quality.lower() == "mp3"
+    if audio_only:
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "format": "bestaudio/best",
+            "outtmpl": os.path.join(tmp_dir, "%(title).80s.%(ext)s"),
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "192",
+                }
+            ],
+        }
+    else:
+        fmt = "bestvideo+bestaudio/best"
+        if quality.isdigit():
+            h = int(quality)
+            fmt = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "format": fmt,
+            "merge_output_format": "mp4",
+            "outtmpl": os.path.join(tmp_dir, "%(title).80s.%(ext)s"),
+        }
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(target, download=True)
+            title = safe_filename(info.get("title") or "asi_video")
+
+        files = [
+            os.path.join(tmp_dir, f)
+            for f in os.listdir(tmp_dir)
+            if os.path.isfile(os.path.join(tmp_dir, f)) and not f.endswith(".part")
+        ]
+        if not files:
+            raise HTTPException(status_code=500, detail="Downloaded media file not found")
+
+        output_file = max(files, key=os.path.getsize)
+        ext = os.path.splitext(output_file)[1] or (".mp3" if audio_only else ".mp4")
+        media_type = "audio/mpeg" if audio_only else "video/mp4"
+        return FileResponse(
+            path=output_file,
+            media_type=media_type,
+            filename=f"{title}{ext}",
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))

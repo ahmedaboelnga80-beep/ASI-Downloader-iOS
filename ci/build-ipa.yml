@@ -1,0 +1,49 @@
+# Copy this file to .github/workflows/build-ipa.yml to build an unsigned .ipa automatically on GitHub's free macOS runner!
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios-app/**'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build Unsigned Release App
+        working-directory: ios-app
+        run: |
+          xcodebuild -project ASIDownloader.xcodeproj \
+            -scheme ASIDownloader \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            BUILD_DIR=build \
+            build
+
+      - name: Package IPA (AltStore / SideStore / Sideloadly / TrollStore)
+        working-directory: ios-app
+        run: |
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/ASIDownloader.app Payload/
+          zip -r -9 ASIDownloader-iOS-Unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASIDownloader-iOS-IPA
+          path: ios-app/ASIDownloader-iOS-Unsigned.ipa

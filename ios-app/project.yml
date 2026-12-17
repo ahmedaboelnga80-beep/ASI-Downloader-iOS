@@ -1,0 +1,36 @@
+name: ASIDownloader
+options:
+  bundleIdPrefix: com.asi
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  ASIDownloader:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Sources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asi.downloader.ios
+        SWIFT_VERSION: "5.9"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: ShareExtension
+
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+    info:
+      path: ShareExtension/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asi.downloader.ios.share
+        SWIFT_VERSION: "5.9"
+        SKIP_INSTALL: YES

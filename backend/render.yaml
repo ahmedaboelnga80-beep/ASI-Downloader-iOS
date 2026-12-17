@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: asi-ios-video-backend
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /health
