@@ -94,11 +94,13 @@ const PIPED_INSTANCES = [
   "https://pipedapi.ducks.party"
 ];
 
+const DEFAULT_VERCEL_API = "https://asi-downloader-ios.vercel.app";
+
 let state = {
   lang: localStorage.getItem("asi_ios_lang") || "ar",
   dark: localStorage.getItem("asi_ios_dark") !== "false",
   apiUrl: localStorage.getItem("asi_ios_api_url") || "",
-  apiMode: localStorage.getItem("asi_ios_api_mode") || "asi-ytdlp",
+  apiMode: localStorage.getItem("asi_ios_api_mode") || "vercel",
   history: JSON.parse(localStorage.getItem("asi_ios_history") || "[]"),
   currentMeta: null,
   selectedQuality: ""
@@ -622,15 +624,16 @@ async function fetchVideo() {
   setStatus(t("fetching"));
   document.getElementById("previewCard").hidden = true;
 
-  // 2. Try same-origin Vercel Serverless API (/api/extract) or user-configured backend first!
+  // 2. Try same-origin Vercel Serverless API (/api/extract), user-configured backend, or default live Vercel API!
   const isVercelHost = location.hostname.endsWith(".vercel.app");
   const extractApiBase = state.apiUrl
     ? state.apiUrl.replace(/\/+$/, "")
-    : (isVercelHost ? location.origin : "");
+    : (isVercelHost ? location.origin : DEFAULT_VERCEL_API);
 
   if (extractApiBase) {
     try {
-      const endpoint = (isVercelHost && !state.apiUrl) || state.apiMode === "vercel"
+      const useExtractRoute = !state.apiUrl || state.apiMode === "vercel";
+      const endpoint = useExtractRoute
         ? `${extractApiBase}/api/extract?url=${encodeURIComponent(url)}`
         : `${extractApiBase}/api/info?url=${encodeURIComponent(url)}`;
       const data = await smartFetchJson(endpoint, false);

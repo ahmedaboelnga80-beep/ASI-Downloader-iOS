@@ -16,8 +16,8 @@ final class DownloadManager: NSObject, ObservableObject {
 
     @AppStorage("asi_lang") var language: String = "ar"
     @AppStorage("asi_dark") var darkMode: Bool = true
-    @AppStorage("asi_api_url") var apiEndpoint: String = ""
-    @AppStorage("asi_api_mode") var apiMode: String = "asi-ytdlp"
+    @AppStorage("asi_api_url") var apiEndpoint: String = "https://asi-downloader-ios.vercel.app"
+    @AppStorage("asi_api_mode") var apiMode: String = "vercel"
     @AppStorage("asi_save_photos") var autoSaveToPhotos: Bool = true
 
     private var lastIgnoredClipboard: String?
