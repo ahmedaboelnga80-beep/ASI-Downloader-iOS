@@ -37,7 +37,7 @@ const STRINGS = {
     needBackendOther: "منصات تيك توك ويوتيوب و X وريديت تعمل مباشرة بدون خادم. أما هذه المنصة (مثل إنستجرام/فيسبوك) فتحتاج ربط خادم yt-dlp المجاني في الإعدادات (متاح بضغطة زر على Render).",
     preparingSave: "جاري تجهيز ملف الفيديو للحفظ على الآيفون...",
     downloadStarted: "✓ تم تجهيز الفيديو! لو فتح للتشغيل في Safari اضغط مشاركة ⬆ ثم Save to Files أو Save Video.",
-    ytBlockedPublic: "يوتيوب حظر السيرفرات العامة المجانية مؤقتاً على هذا الفيديو (حماية ضد البوتات). الحل الدائم: اربط خادم yt-dlp المجاني الخاص بك من تبويب الإعدادات (زر Deploy on Render)، أو استخدم نسخة ASI للأندرويد/الويندوز.",
+    ytBlockedPublic: "يوتيوب يطلب تفعيل كوكيز يوتيوب (YT_COOKIES) داخل إعدادات Vercel لتجاوز حظر السيرفرات السحابية — باقي المنصات (تيك توك، فيسبوك، إنستجرام، X) تعمل تلقائياً!",
     copiedShortcut: "✓ تم نسخ رابط الاختصار للحافظة!",
     savedApi: "✓ تم حفظ إعدادات الخادم بنجاح!",
     openAgain: "فتح / تحميل مجدداً",
@@ -81,7 +81,7 @@ const STRINGS = {
     needBackendOther: "TikTok, YouTube, X, and Reddit work automatically with zero setup. For this platform (e.g. Instagram/Facebook), add your free 1-click Render yt-dlp backend URL in Settings.",
     preparingSave: "Preparing video file for iPhone Save Sheet...",
     downloadStarted: "✓ Video ready! If it opens in Safari player, tap Share ⬆ -> Save Video / Save to Files.",
-    ytBlockedPublic: "YouTube temporarily blocked public shared servers on this video (bot protection). Permanent fix: connect your free private yt-dlp backend from Settings (1-click Render deploy), or use the ASI Windows/Android app.",
+    ytBlockedPublic: "YouTube requires setting YT_COOKIES in your Vercel project Environment Variables to bypass cloud IP bot checks. All other platforms (TikTok, Instagram, Facebook, X) work automatically!",
     copiedShortcut: "✓ Shortcut URL copied to clipboard!",
     savedApi: "✓ Backend settings saved!",
     openAgain: "Download Again",
@@ -313,21 +313,7 @@ async function extractYouTube(url) {
     }
   }
   if (!data) {
-    // Still fetch real title & thumbnail via official oEmbed so user gets clear feedback instead of raw HTTP 500
-    try {
-      const metaJson = await smartFetchJson(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, false);
-      if (metaJson && metaJson.title) {
-        renderPreview({
-          url,
-          title: metaJson.title,
-          platform: "YouTube",
-          duration: 0,
-          uploader: metaJson.author_name || "",
-          thumbnail: metaJson.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          qualities: []
-        });
-      }
-    } catch { }
+    document.getElementById("previewCard").hidden = true;
     throw new Error(t("ytBlockedPublic"));
   }
 
@@ -559,8 +545,13 @@ function renderQualities() {
 
 function renderPreview(meta) {
   state.currentMeta = meta;
-  state.selectedQuality = (meta.qualities && meta.qualities[0] && meta.qualities[0].id) || "";
+  const hasQualities = Boolean(meta.qualities && meta.qualities.length);
   const card = document.getElementById("previewCard");
+  if (!hasQualities) {
+    card.hidden = true;
+    return;
+  }
+  state.selectedQuality = meta.qualities[0].id || "";
   card.hidden = false;
 
   const thumb = document.getElementById("previewThumb");
@@ -578,9 +569,7 @@ function renderPreview(meta) {
   durEl.textContent = durStr;
   durEl.hidden = !durStr;
   document.getElementById("previewUploader").textContent = meta.uploader || "";
-  const dlBtn = document.getElementById("btnDownloadNow");
-  const hasQualities = Boolean(meta.qualities && meta.qualities.length);
-  dlBtn.hidden = !hasQualities;
+  document.getElementById("btnDownloadNow").hidden = false;
   renderQualities();
   updateSelectedMediaLinks();
 }

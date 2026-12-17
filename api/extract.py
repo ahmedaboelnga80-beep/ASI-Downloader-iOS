@@ -87,6 +87,9 @@ def fetch_tiktok_fast(url):
 
 
 def extract_with_ytdlp(url):
+    cookies_raw = (os.environ.get("YT_COOKIES_B64") or os.environ.get("YT_COOKIES") or "").strip()
+    has_cookies = bool(cookies_raw)
+
     opts = {
         "quiet": True,
         "no_warnings": True,
@@ -95,18 +98,25 @@ def extract_with_ytdlp(url):
         "socket_timeout": 12,
         "extractor_args": {
             "youtube": {
-                "player_client": ["android_vr", "ios", "tv_embedded", "mweb"]
+                # Cookie-compatible clients when cookies are provided; cookieless clients otherwise
+                "player_client": ["tv", "mweb", "web"] if has_cookies else ["android_vr", "ios", "tv_embedded", "mweb"]
             }
         },
     }
 
-    cookies_b64 = os.environ.get("YT_COOKIES_B64", "").strip()
-    if cookies_b64:
+    if has_cookies:
         cookie_path = os.path.join(tempfile.gettempdir(), "asi_vercel_cookies.txt")
-        if not os.path.exists(cookie_path):
+        try:
+            # Auto-detect raw Netscape cookies.txt vs Base64-encoded cookies
+            if "# Netscape" in cookies_raw or "\t" in cookies_raw:
+                cookie_bytes = cookies_raw.encode("utf-8")
+            else:
+                cookie_bytes = base64.b64decode(cookies_raw)
             with open(cookie_path, "wb") as f:
-                f.write(base64.b64decode(cookies_b64))
-        opts["cookiefile"] = cookie_path
+                f.write(cookie_bytes)
+            opts["cookiefile"] = cookie_path
+        except Exception:
+            pass
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
