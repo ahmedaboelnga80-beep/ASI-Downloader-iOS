@@ -82,6 +82,28 @@ final class DownloadManager: NSObject, ObservableObject {
         }
 
         if apiEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Built-in zero-setup TikTok extractor right on iPhone!
+            if platform == "TikTok",
+               let encoded = url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+               let tikUrl = URL(string: "https://www.tikwm.com/api/?url=\(encoded)&hd=1") {
+                isInspecting = true
+                defer { isInspecting = false }
+                if let (data, _) = try? await URLSession.shared.data(from: tikUrl),
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let d = json["data"] as? [String: Any] {
+                    preview = VideoPreviewInfo(
+                        originalUrl: url,
+                        title: (d["title"] as? String) ?? "TikTok Video",
+                        platform: "TikTok",
+                        uploader: ((d["author"] as? [String: Any])?["nickname"] as? String) ?? "",
+                        thumbnailUrl: (d["cover"] as? String) ?? "",
+                        durationSeconds: (d["duration"] as? Int) ?? 0,
+                        isDirectFile: false
+                    )
+                    return
+                }
+            }
+
             preview = VideoPreviewInfo(
                 originalUrl: url,
                 title: "\(platform) Video",
@@ -91,9 +113,6 @@ final class DownloadManager: NSObject, ObservableObject {
                 durationSeconds: 0,
                 isDirectFile: false
             )
-            statusMessage = isRtl
-                ? "أضف رابط خادم yt-dlp / Cobalt من الإعدادات لاستخراج الجودات تلقائياً"
-                : "Set your yt-dlp / Cobalt API URL in Settings to extract social videos"
             return
         }
 
@@ -203,11 +222,27 @@ final class DownloadManager: NSObject, ObservableObject {
         }
 
         let base = apiEndpoint.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
-        guard !base.isEmpty else {
+        if base.isEmpty {
+            // Zero-setup built-in TikTok direct extraction
+            if meta.platform == "TikTok",
+               let encoded = meta.originalUrl.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+               let tikApi = URL(string: "https://www.tikwm.com/api/?url=\(encoded)&hd=1") {
+                let (data, _) = try await URLSession.shared.data(from: tikApi)
+                if let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let d = json["data"] as? [String: Any] {
+                    let chosenStr = quality.audioOnly
+                        ? (d["music"] as? String)
+                        : ((d["hdplay"] as? String) ?? (d["play"] as? String))
+                    if let s = chosenStr, let direct = URL(string: s) {
+                        return direct
+                    }
+                }
+            }
+
             throw NSError(domain: "ASI", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: isRtl
-                    ? "يرجى ضبط رابط خادم yt-dlp / Cobalt من تبويب الإعدادات أولاً"
-                    : "Please set your yt-dlp / Cobalt API URL in Settings first."
+                    ? "لتحميل هذه المنصة أضف رابط خادم yt-dlp المجاني في الإعدادات (تيك توك يعمل تلقائياً)"
+                    : "Add your free yt-dlp backend URL in Settings for this platform (TikTok works automatically)."
             ])
         }
 
