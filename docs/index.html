@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ASI Downloader" />
@@ -11,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body class="dark">
   <div class="app-shell">
@@ -70,12 +71,17 @@
           </div>
         </div>
 
-        <label class="field-label" id="t-quality-label">اختر الجودة أو صيغة الصوت:</label>
+        <div class="field-label" id="t-quality-label">اختر الجودة أو صيغة الصوت:</div>
         <div class="quality-grid" id="qualityGrid"></div>
+
+        <video id="inlinePlayer" class="inline-player" controls playsinline preload="metadata" hidden></video>
 
         <button id="btnDownloadNow" class="btn success full-btn">
           ⬇ <span id="t-download-now">تحميل وحفظ الفيديو الآن</span>
         </button>
+        <a id="btnOpenDirect" class="btn secondary full-btn" target="_blank" rel="noopener noreferrer" hidden>
+          🔗 <span id="t-open-direct">فتح الرابط المباشر في Safari</span>
+        </a>
       </section>
 
       <!-- Direct Quick Quality Selector (when user wants 1-tap download) -->
@@ -185,6 +191,6 @@
     </nav>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

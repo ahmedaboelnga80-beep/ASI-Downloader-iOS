@@ -7,6 +7,7 @@ const STRINGS = {
     fetch: "جلب الفيديو",
     qualityLabel: "اختر الجودة أو صيغة الصوت:",
     downloadNow: "تحميل وحفظ الفيديو الآن",
+    openDirect: "فتح الرابط المباشر في Safari",
     platformsTitle: "المنصات الجاهزة مباشرة + عبر الخادم",
     shortcutTitle: "⚡ اختصار الآيفون (التحميل من زر Share مباشرة)",
     shortcutDesc: "أضف اختصاراً في تطبيق Shortcuts على الآيفون ليظهر ASI داخل قائمة المشاركة في تيك توك وإنستجرام ويوتيوب:",
@@ -30,10 +31,13 @@ const STRINGS = {
     emptyHistory: "لا توجد تحميلات بعد — الصق أي رابط فيديو وابدأ!",
     invalidUrl: "يرجى إدخال أو لصق رابط صحيح يبدأ بـ http أو https",
     fetching: "جاري جلب الفيديو والجودات المتاحة...",
+    retryingProxy: "جاري استخدام مسار متوافق مع متصفح الآيفون (Safari)...",
     readyOk: "✓ تم جلب الفيديو بنجاح! اختر الجودة واضغط تحميل.",
     directReady: "✓ تم اكتشاف رابط ملف مباشر جاهز للتحميل فوراً!",
     needBackendOther: "منصات تيك توك ويوتيوب و X وريديت تعمل مباشرة بدون خادم. أما هذه المنصة (مثل إنستجرام/فيسبوك) فتحتاج ربط خادم yt-dlp المجاني في الإعدادات (متاح بضغطة زر على Render).",
-    downloadStarted: "✓ تم فتح التحميل — على الآيفون اضغط Download ثم شاركه لحفظه في الصور (Save Video).",
+    preparingSave: "جاري تجهيز ملف الفيديو للحفظ على الآيفون...",
+    downloadStarted: "✓ تم تجهيز الفيديو! لو فتح للتشغيل في Safari اضغط مشاركة ⬆ ثم Save to Files أو Save Video.",
+    networkBlocked: "تعذر استخراج هذا الفيديو عبر السيرفرات العامة حالياً (بعض فيديوهات يوتيوب تكون محمية). جرّب المحاولة مجدداً أو اربط خادم yt-dlp المجاني في الإعدادات لتحميل 100% من الفيديوهات.",
     copiedShortcut: "✓ تم نسخ رابط الاختصار للحافظة!",
     savedApi: "✓ تم حفظ إعدادات الخادم بنجاح!",
     openAgain: "فتح / تحميل مجدداً",
@@ -47,6 +51,7 @@ const STRINGS = {
     fetch: "Fetch Video",
     qualityLabel: "Choose Quality or Audio Format:",
     downloadNow: "Download & Save Video",
+    openDirect: "Open Direct Video Link in Safari",
     platformsTitle: "Instant Built-In & Server Platforms",
     shortcutTitle: "⚡ iPhone Share Sheet Shortcut",
     shortcutDesc: "Create a 2-step Apple Shortcut so tapping Share in TikTok, Instagram, or YouTube opens ASI Downloader directly:",
@@ -70,10 +75,13 @@ const STRINGS = {
     emptyHistory: "No downloads yet — paste any video link to get started!",
     invalidUrl: "Please enter or paste a valid http/https link.",
     fetching: "Fetching video info and available download qualities...",
+    retryingProxy: "Switching to iPhone Safari-compatible route...",
     readyOk: "✓ Video ready! Pick your quality and tap Download.",
     directReady: "✓ Direct media file detected — ready to download immediately!",
     needBackendOther: "TikTok, YouTube, X, and Reddit work automatically with zero setup. For this platform (e.g. Instagram/Facebook), add your free 1-click Render yt-dlp backend URL in Settings.",
-    downloadStarted: "✓ Download started! On iPhone tap Download, then Share -> Save Video.",
+    preparingSave: "Preparing video file for iPhone Save Sheet...",
+    downloadStarted: "✓ Video ready! If it opens in Safari player, tap Share ⬆ -> Save Video / Save to Files.",
+    networkBlocked: "Could not extract this video via public servers right now (some YouTube videos are protected). Try again or connect your free 1-click yt-dlp server in Settings for 100% compatibility.",
     copiedShortcut: "✓ Shortcut URL copied to clipboard!",
     savedApi: "✓ Backend settings saved!",
     openAgain: "Download Again",
@@ -83,8 +91,7 @@ const STRINGS = {
 
 const PIPED_INSTANCES = [
   "https://api.piped.private.coffee",
-  "https://pipedapi.kavin.rocks",
-  "https://pipedapi.adminforge.de"
+  "https://pipedapi.ducks.party"
 ];
 
 let state = {
@@ -131,11 +138,13 @@ function extractYouTubeId(url) {
     const u = new URL(url);
     if (u.hostname.includes("youtu.be")) return u.pathname.slice(1).split("/")[0];
     if (u.pathname.startsWith("/shorts/")) return u.pathname.split("/")[2];
+    if (u.pathname.startsWith("/live/")) return u.pathname.split("/")[2];
     if (u.pathname.startsWith("/embed/")) return u.pathname.split("/")[2];
-    return u.searchParams.get("v");
-  } catch {
-    return null;
-  }
+    const v = u.searchParams.get("v");
+    if (v) return v;
+  } catch { }
+  const m = (url || "").match(/(?:v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
 }
 
 function formatBytes(bytes) {
@@ -158,47 +167,117 @@ function setStatus(text, type = "") {
   el.className = "status-msg " + type;
 }
 
+function normalizeUrl(baseOrigin, maybeRelative) {
+  if (!maybeRelative) return "";
+  if (maybeRelative.startsWith("http://") || maybeRelative.startsWith("https://")) return maybeRelative;
+  if (maybeRelative.startsWith("//")) return "https:" + maybeRelative;
+  if (maybeRelative.startsWith("/")) return baseOrigin + maybeRelative;
+  return maybeRelative;
+}
+
+/**
+ * Safari/iOS-safe JSON fetch with automatic WebKit CORS fallback!
+ * Fixes iOS Safari "TypeError: Load failed" caused by strict WebKit CORS / Access-Control-Allow-Credentials checks.
+ */
+async function fetchWithTimeout(url, timeoutMs = 11000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      cache: "no-store",
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function smartFetchJson(targetUrl, allowProxyFallback = false) {
+  const encoded = encodeURIComponent(targetUrl);
+
+  const strategies = [
+    {
+      name: "direct",
+      run: async () => {
+        const res = await fetchWithTimeout(targetUrl, 12000);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      }
+    }
+  ];
+
+  if (allowProxyFallback) {
+    strategies.push({
+      name: "allorigins-raw",
+      run: async () => {
+        setStatus(t("retryingProxy"));
+        const res = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encoded}`, 10000);
+        if (!res.ok) throw new Error(`Proxy HTTP ${res.status}`);
+        return JSON.parse(await res.text());
+      }
+    });
+  }
+
+  let lastErr = null;
+  for (const s of strategies) {
+    try {
+      return await s.run();
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error(t("networkBlocked"));
+}
+
 // ============================================================
 // Built-in Zero-Setup Extractors (TikTok, YouTube, X, Reddit)
 // ============================================================
 
 async function extractTikTok(url) {
-  const res = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`);
-  if (!res.ok) throw new Error(`TikTok API HTTP ${res.status}`);
-  const json = await res.json();
+  const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`;
+  const json = await smartFetchJson(apiUrl, false);
   if (!json || json.code !== 0 || !json.data) {
     throw new Error((json && json.msg) || "Could not extract TikTok video");
   }
   const d = json.data;
+  const origin = "https://www.tikwm.com";
+  const hdUrl = normalizeUrl(origin, d.hdplay);
+  const sdUrl = normalizeUrl(origin, d.play);
+  const musicUrl = normalizeUrl(origin, d.music);
+  const coverUrl = normalizeUrl(origin, d.cover || d.origin_cover);
+
   const qualities = [];
-  if (d.hdplay) {
+  if (hdUrl) {
     qualities.push({
       id: "tik_hd",
       labelAr: "جودة عالية HD بدون علامة مائية (MP4)" + formatBytes(d.hd_size),
       labelEn: "HD No Watermark (MP4)" + formatBytes(d.hd_size),
       badge: "HD MP4",
       audioOnly: false,
-      directUrl: d.hdplay
+      directUrl: hdUrl
     });
   }
-  if (d.play) {
+  if (sdUrl) {
     qualities.push({
       id: "tik_sd",
       labelAr: "جودة عادية بدون علامة مائية (MP4)" + formatBytes(d.size),
       labelEn: "Standard No Watermark (MP4)" + formatBytes(d.size),
       badge: "MP4",
       audioOnly: false,
-      directUrl: d.play
+      directUrl: sdUrl
     });
   }
-  if (d.music) {
+  if (musicUrl) {
     qualities.push({
       id: "tik_mp3",
       labelAr: "صوت الفيديو فقط (MP3)",
       labelEn: "Original Audio Only (MP3)",
       badge: "MP3",
       audioOnly: true,
-      directUrl: d.music
+      directUrl: musicUrl
     });
   }
   if (!qualities.length) throw new Error("No downloadable TikTok streams found");
@@ -209,7 +288,7 @@ async function extractTikTok(url) {
     platform: "TikTok",
     duration: Number(d.duration || 0),
     uploader: (d.author && (d.author.nickname || d.author.unique_id)) || "",
-    thumbnail: d.cover || d.origin_cover || "",
+    thumbnail: coverUrl,
     qualities
   };
 }
@@ -222,9 +301,7 @@ async function extractYouTube(url) {
   let lastErr = null;
   for (const base of PIPED_INSTANCES) {
     try {
-      const res = await fetch(`${base}/streams/${encodeURIComponent(videoId)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const json = await smartFetchJson(`${base}/streams/${encodeURIComponent(videoId)}`, false);
       if (json && (json.videoStreams || json.audioStreams)) {
         data = json;
         break;
@@ -236,8 +313,11 @@ async function extractYouTube(url) {
   if (!data) throw lastErr || new Error("YouTube stream lookup failed");
 
   const qualities = [];
-  const muxed = (data.videoStreams || []).filter(s => !s.videoOnly && s.url && (s.mimeType || "").includes("mp4"));
-  muxed.forEach((s, idx) => {
+  const allVideo = (data.videoStreams || []).filter(s => s && s.url);
+  const muxedMp4 = allVideo.filter(s => !s.videoOnly && ((s.mimeType || "").includes("mp4") || s.format === "MP4" || s.format === "MPEG_4"));
+  const chosenVideos = muxedMp4.length ? muxedMp4 : allVideo.filter(s => !s.videoOnly);
+
+  chosenVideos.forEach((s, idx) => {
     qualities.push({
       id: `yt_v_${idx}`,
       labelAr: `فيديو جاهز بالصوت (${s.quality || "MP4"})` + formatBytes(s.contentLength),
@@ -248,9 +328,19 @@ async function extractYouTube(url) {
     });
   });
 
-  // Also include best audio stream
+  if (data.hls && !qualities.length) {
+    qualities.push({
+      id: "yt_hls",
+      labelAr: "بث Safari عالي الجودة (HLS)",
+      labelEn: "Safari High Quality Stream (HLS)",
+      badge: "HLS",
+      audioOnly: false,
+      directUrl: data.hls
+    });
+  }
+
   const audios = (data.audioStreams || [])
-    .filter(s => s.url)
+    .filter(s => s && s.url)
     .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
   if (audios.length) {
     const bestA = audios.find(a => (a.mimeType || "").includes("mp4")) || audios[0];
@@ -264,7 +354,7 @@ async function extractYouTube(url) {
     });
   }
 
-  if (!qualities.length) throw new Error("No direct YouTube stream found");
+  if (!qualities.length) throw new Error(t("networkBlocked"));
 
   return {
     url,
@@ -280,9 +370,7 @@ async function extractYouTube(url) {
 async function extractTwitterX(url) {
   const m = url.match(/(?:twitter\.com|x\.com)\/([^/]+)\/status\/(\d+)/i);
   if (!m) throw new Error("Invalid X/Twitter post URL");
-  const res = await fetch(`https://api.vxtwitter.com/${m[1]}/status/${m[2]}`);
-  if (!res.ok) throw new Error(`X API HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await smartFetchJson(`https://api.vxtwitter.com/${m[1]}/status/${m[2]}`, false);
   const vids = (data.media_extended || []).filter(x => x.type === "video" || x.type === "gif");
   if (!vids.length) throw new Error("No video found in this X post");
 
@@ -308,9 +396,7 @@ async function extractTwitterX(url) {
 
 async function extractReddit(url) {
   const clean = url.split("?")[0].replace(/\/+$/, "");
-  const res = await fetch(`${clean}.json`);
-  if (!res.ok) throw new Error(`Reddit HTTP ${res.status}`);
-  const arr = await res.json();
+  const arr = await smartFetchJson(`${clean}.json`, true);
   const post = arr && arr[0] && arr[0].data && arr[0].data.children && arr[0].data.children[0] && arr[0].data.children[0].data;
   const rv = post && post.secure_media && post.secure_media.reddit_video;
   if (!rv || !rv.fallback_url) throw new Error("No hosted video found in this Reddit post");
@@ -358,6 +444,7 @@ function applyLocalizationAndTheme() {
     "t-fetch": "fetch",
     "t-quality-label": "qualityLabel",
     "t-download-now": "downloadNow",
+    "t-open-direct": "openDirect",
     "t-platforms-title": "platformsTitle",
     "t-shortcut-title": "shortcutTitle",
     "t-shortcut-desc": "shortcutDesc",
@@ -389,6 +476,30 @@ function applyLocalizationAndTheme() {
   renderHistory();
 }
 
+function updateSelectedMediaLinks() {
+  const meta = state.currentMeta;
+  const player = document.getElementById("inlinePlayer");
+  const openDirect = document.getElementById("btnOpenDirect");
+  if (!meta) {
+    player.hidden = true;
+    openDirect.hidden = true;
+    return;
+  }
+  const chosen = (meta.qualities || []).find(q => q.id === state.selectedQuality) || meta.qualities[0];
+  if (chosen && chosen.directUrl) {
+    openDirect.href = chosen.directUrl;
+    openDirect.hidden = false;
+    if (!chosen.audioOnly) {
+      player.src = chosen.directUrl;
+      player.poster = meta.thumbnail || "";
+      player.hidden = false;
+    } else {
+      player.removeAttribute("src");
+      player.hidden = true;
+    }
+  }
+}
+
 function renderQualities() {
   const grid = document.getElementById("qualityGrid");
   const qualities = (state.currentMeta && state.currentMeta.qualities) || [];
@@ -405,6 +516,7 @@ function renderQualities() {
     div.addEventListener("click", () => {
       state.selectedQuality = q.id;
       renderQualities();
+      updateSelectedMediaLinks();
     });
     grid.appendChild(div);
   });
@@ -432,6 +544,7 @@ function renderPreview(meta) {
   durEl.hidden = !durStr;
   document.getElementById("previewUploader").textContent = meta.uploader || "";
   renderQualities();
+  updateSelectedMediaLinks();
 }
 
 function renderHistory() {
@@ -450,7 +563,7 @@ function renderHistory() {
         <span>${item.platform} • ${item.quality}</span>
         <span>${new Date(item.date).toLocaleDateString()}</span>
       </div>
-      <a class="btn secondary full-btn" href="${item.downloadUrl}" target="_blank" rel="noopener">⬇ ${t("openAgain")}</a>
+      <a class="btn secondary full-btn" href="${item.downloadUrl}" target="_blank" rel="noopener noreferrer">⬇ ${t("openAgain")}</a>
     `;
     list.appendChild(el);
   });
@@ -472,7 +585,6 @@ async function fetchVideo() {
   document.getElementById("urlInput").value = url;
   const platform = detectPlatform(url);
 
-  // 1. Direct media file
   if (isDirectFileUrl(url)) {
     setStatus(t("directReady"), "ok");
     renderPreview({
@@ -490,14 +602,11 @@ async function fetchVideo() {
   setStatus(t("fetching"));
   document.getElementById("previewCard").hidden = true;
 
-  // 2. If user configured a custom backend URL, prioritize it for all platforms
   if (state.apiUrl) {
     try {
       const base = state.apiUrl.replace(/\/+$/, "");
       if (state.apiMode === "asi-ytdlp") {
-        const res = await fetch(`${base}/api/info?url=${encodeURIComponent(url)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const data = await smartFetchJson(`${base}/api/info?url=${encodeURIComponent(url)}`, false);
         setStatus(t("readyOk"), "ok");
         renderPreview({
           url,
@@ -515,12 +624,11 @@ async function fetchVideo() {
         });
         return;
       }
-    } catch (e) {
-      // Fall through to built-in zero-setup extractors below!
+    } catch {
+      // Fall back to built-in extractors
     }
   }
 
-  // 3. Built-in Zero-Setup Extractors (Works Immediately with NO Server!)
   try {
     let meta = null;
     if (platform === "TikTok") {
@@ -539,7 +647,11 @@ async function fetchVideo() {
     setStatus(t("readyOk"), "ok");
     renderPreview(meta);
   } catch (err) {
-    setStatus("⚠ " + (err.message || "Extraction failed"), "error");
+    const rawMsg = (err && err.message) || "";
+    const friendly = /load failed|failed to fetch|abort|network/i.test(rawMsg)
+      ? t("networkBlocked")
+      : rawMsg;
+    setStatus("⚠ " + friendly, "error");
   }
 }
 
@@ -550,15 +662,8 @@ async function triggerDownload() {
   const chosen = (meta.qualities || []).find(q => q.id === state.selectedQuality) || meta.qualities[0];
   if (!chosen || !chosen.directUrl) return;
 
-  // Trigger clean browser/Safari download
-  const a = document.createElement("a");
-  a.href = chosen.directUrl;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.download = `${(meta.title || "ASI_Video").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 60)}.${chosen.audioOnly ? "mp3" : "mp4"}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const ext = chosen.audioOnly ? "mp3" : "mp4";
+  const fileName = `${(meta.title || "ASI_Video").replace(/[\\/:*?"<>|\r\n]+/g, "_").slice(0, 50)}.${ext}`;
 
   addToHistory({
     title: meta.title,
@@ -567,6 +672,36 @@ async function triggerDownload() {
     downloadUrl: chosen.directUrl,
     date: Date.now()
   });
+
+  // On iPhone Safari, try Web Share API with File (opens native iOS "Save Video" to Photos!)
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIos && navigator.canShare) {
+    try {
+      setStatus(t("preparingSave"));
+      const resp = await fetchWithTimeout(chosen.directUrl, 20000);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const file = new File([blob], fileName, { type: chosen.audioOnly ? "audio/mpeg" : "video/mp4" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: meta.title });
+          setStatus(t("downloadStarted"), "ok");
+          return;
+        }
+      }
+    } catch {
+      // Fall back cleanly to direct Safari download link below
+    }
+  }
+
+  // Standard direct download / Safari file save
+  const a = document.createElement("a");
+  a.href = chosen.directUrl;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setStatus(t("downloadStarted"), "ok");
 }
 
