@@ -107,9 +107,12 @@ def extract_with_ytdlp(url):
     if has_cookies:
         cookie_path = os.path.join(tempfile.gettempdir(), "asi_vercel_cookies.txt")
         try:
-            # Auto-detect raw Netscape cookies.txt vs Base64-encoded cookies
-            if "# Netscape" in cookies_raw or "\t" in cookies_raw:
-                cookie_bytes = cookies_raw.encode("utf-8")
+            # Auto-detect raw Netscape cookies.txt (including Vercel-escaped \n) vs Base64-encoded cookies
+            if "# Netscape" in cookies_raw or "\t" in cookies_raw or "\\n" in cookies_raw:
+                normalized = cookies_raw.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n")
+                if not normalized.lstrip().startswith("# Netscape"):
+                    normalized = "# Netscape HTTP Cookie File\n" + normalized
+                cookie_bytes = normalized.encode("utf-8")
             else:
                 cookie_bytes = base64.b64decode(cookies_raw)
             with open(cookie_path, "wb") as f:
