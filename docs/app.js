@@ -30,7 +30,7 @@ const STRINGS = {
     tabSettings: "الإعدادات",
     emptyHistory: "لا توجد تحميلات بعد — الصق أي رابط فيديو وابدأ!",
     invalidUrl: "يرجى إدخال أو لصق رابط صحيح يبدأ بـ http أو https",
-    fetching: "جاري جلب الفيديو والجودات المتاحة...",
+    fetching: "جاري استخراج الفيديو والجودات المتاحة (انتظر بضع ثوانٍ ليوتيوب)...",
     retryingProxy: "جاري استخدام مسار متوافق مع متصفح الآيفون (Safari)...",
     readyOk: "✓ تم جلب الفيديو بنجاح! اختر الجودة واضغط تحميل.",
     directReady: "✓ تم اكتشاف رابط ملف مباشر جاهز للتحميل فوراً!",
@@ -74,7 +74,7 @@ const STRINGS = {
     tabSettings: "Settings",
     emptyHistory: "No downloads yet — paste any video link to get started!",
     invalidUrl: "Please enter or paste a valid http/https link.",
-    fetching: "Fetching video info and available download qualities...",
+    fetching: "Extracting video & qualities (YouTube may take ~10-15 seconds)...",
     retryingProxy: "Switching to iPhone Safari-compatible route...",
     readyOk: "✓ Video ready! Pick your quality and tap Download.",
     directReady: "✓ Direct media file detected — ready to download immediately!",
@@ -197,14 +197,14 @@ async function fetchWithTimeout(url, timeoutMs = 11000) {
   }
 }
 
-async function smartFetchJson(targetUrl, allowProxyFallback = false) {
+async function smartFetchJson(targetUrl, allowProxyFallback = false, timeoutMs = 45000) {
   const encoded = encodeURIComponent(targetUrl);
 
   const strategies = [
     {
       name: "direct",
       run: async () => {
-        const res = await fetchWithTimeout(targetUrl, 12000);
+        const res = await fetchWithTimeout(targetUrl, timeoutMs);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();
       }
@@ -641,7 +641,7 @@ async function fetchVideo() {
       const endpoint = useExtractRoute
         ? `${extractApiBase}/api/extract?url=${encodeURIComponent(url)}`
         : `${extractApiBase}/api/info?url=${encodeURIComponent(url)}`;
-      const data = await smartFetchJson(endpoint, false);
+      const data = await smartFetchJson(endpoint, false, 45000);
       if (data && data.qualities && data.qualities.length) {
         setStatus(t("readyOk"), "ok");
         renderPreview({
